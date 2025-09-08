@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Roy Furniture Configurator</title>
+<style>
+body {font-family: Arial, sans-serif; margin:0; background:#f0f2f5; color:#222;}
+header{background:#333;color:#fff;padding:20px;text-align:center; position:relative;}
+header .contact{position:absolute; right:20px; top:20px; font-weight:bold;}
+.container{max-width:960px;margin:20px auto;padding:10px;}
+.step{display:none;}
+.active{display:block;}
+.card{background:#fff;padding:12px;border-radius:10px;box-shadow:0 4px 10px rgba(0,0,0,0.1);margin:10px; text-align:center; cursor:pointer;}
+.card img{width:150px; height:120px; object-fit:cover; border-radius:8px;}
+.btn{display:inline-block;padding:8px 12px;margin:5px;border-radius:8px;text-decoration:none;color:#fff;background:#7b3fbf;cursor:pointer;}
+input,select{padding:8px;margin:5px 0;border-radius:6px;border:1px solid #ccc;width:100%;}
+#adminPanel{margin:10px;padding:10px;background:#eee;border-radius:8px;}
+.card:hover {transform: scale(1.05); transition: 0.3s;}
+footer{background:#333;color:#fff;padding:15px;text-align:center;margin-top:20px;}
+.preview-img{width:200px;height:150px;object-fit:cover;border:2px solid #7b3fbf;border-radius:8px;margin:5px;}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Roy Furniture Configurator</h1>
+  <div class="contact">📞 8972813100</div>
+</header>
+
+<div class="container">
+
+<!-- Step 1: Customer Info -->
+<div id="step1" class="step active">
+<h2>Order Info</h2>
+<label>Name:</label>
+<input id="custName" placeholder="Your Name">
+<label>Phone:</label>
+<input id="custPhone" placeholder="Phone Number">
+<label>Order Date:</label>
+<input id="orderDate" type="date">
+<label>Upload Reference Image:</label>
+<input type="file" id="custImage" accept="image/*">
+<button class="btn" onclick="nextStep(2)">Next</button>
+</div>
+
+<!-- Step 2: Furniture Type -->
+<div id="step2" class="step">
+<h2>Select Furniture Type</h2>
+<div id="furnitureTypes" style="display:flex; flex-wrap:wrap;"></div>
+<button class="btn" onclick="prevStep(1)">Back</button>
+</div>
+
+<!-- Step 3: Design Selection -->
+<div id="step3" class="step">
+<h2>Select Design</h2>
+<div id="designsGrid" style="display:flex; flex-wrap:wrap;"></div>
+<button class="btn" onclick="prevStep(2)">Back</button>
+<button class="btn" onclick="generateAIDesign()">AI Generate Design</button>
+</div>
+
+<!-- Step 4: Color / Finish -->
+<div id="step4" class="step">
+<h2>Select Color / Finish</h2>
+<select id="colorSelect"></select>
+<div>
+<input id="newColorName" placeholder="Color / Wood Name">
+<input id="newColorPrice" placeholder="Price" type="number">
+<button class="btn" onclick="addColor()">Add Color/Wood</button>
+<button class="btn" onclick="deleteColor()" style="background:red;">Delete Selected Color</button>
+</div>
+<button class="btn" onclick="prevStep(3)">Back</button>
+<button class="btn" onclick="nextStep(5)">Next</button>
+</div>
+
+<!-- Step 5: Custom Size -->
+<div id="step5" class="step">
+<h2>Enter Custom Size (optional)</h2>
+<label>Height (cm)</label><input id="height" type="number" value="100">
+<label>Width (cm)</label><input id="width" type="number" value="100">
+<label>Depth (cm)</label><input id="depth" type="number" value="50">
+<button class="btn" onclick="prevStep(4)">Back</button>
+<button class="btn" onclick="nextStep(6)">Next</button>
+</div>
+
+<!-- Step 6: Preview & Summary -->
+<div id="step6" class="step">
+<h2>Order Summary & Preview</h2>
+<div id="orderSummary" class="card"></div>
+<img id="previewImg" class="preview-img">
+<button class="btn" onclick="prevStep(5)">Back</button>
+<button class="btn" onclick="copyOrder()">Copy Order</button>
+<button class="btn" onclick="sendOrderSMS()">Send Order (SMS)</button>
+</div>
+
+<!-- Admin Panel -->
+<div id="adminPanel" style="display:none;">
+<h3>Admin Panel</h3>
+<h4>Add New Furniture</h4>
+<input id="newFurnitureName" placeholder="Furniture Name">
+<input id="newFurniturePrice" placeholder="Price" type="number">
+<input id="newFurnitureImg" placeholder="Image URL">
+<button class="btn" onclick="addFurniture()">Add Furniture</button>
+
+<h4>Add / Delete Color / Wood Finish</h4>
+<input id="newColorName" placeholder="Color / Wood Name">
+<input id="newColorPrice" placeholder="Price" type="number">
+<button class="btn" onclick="addColor()">Add Color/Wood</button>
+<button class="btn" onclick="deleteColor()" style="background:red;">Delete Selected Color</button>
+
+<h4>Change Order Date</h4>
+<input type="date" id="adminOrderDate">
+<button class="btn" onclick="updateOrderDate()">Update Order Date</button>
+</div>
+
+</div>
+
+<footer>Contact / Support: 8972813100</footer>
+
+<script>
+// Furniture & Colors
+let FURNITURES=[
+{id:'bed', name:'Bed', price:15000, img:'https://images.unsplash.com/photo-1582582422829-4a64a0a89aee?q=80&w=400'},
+{id:'chair', name:'Chair', price:2500, img:'https://images.unsplash.com/photo-1598300057074-3fb7a7b8a5d9?q=80&w=400'},
+{id:'table', name:'Table', price:12000, img:'https://images.unsplash.com/photo-1540574163026-643ea20ade25?q=80&w=400'}
+];
+let COLORS=[
+{name:'Natural', price:0},
+{name:'Mahogany', price:2000},
+{name:'Black', price:1500},
+{name:'Walnut', price:3000}
+];
+const DESIGNS={ bed:5, chair:4, table:6 };
+
+let currentStep=1;
+let order={type:'', design:{}, color:'', colorPrice:0, size:{}, basePrice:0};
+
+// Admin
+const isAdmin=prompt("Enter admin password:")==="702924";
+if(isAdmin) document.getElementById('adminPanel').style.display='block';
+
+// Step navigation
+function nextStep(step){
+document.getElementById('step'+currentStep).classList.remove('active');
+document.getElementById('step'+step).classList.add('active');
+currentStep=step;
+if(step===2) renderFurniture();
+if(step===3) renderDesigns();
+if(step===4) renderColors();
+if(step===6) renderSummary();
+}
+function prevStep(step){
+document.getElementById('step'+currentStep).classList.remove('active');
+document.getElementById('step'+step).classList.add('active');
+currentStep=step;
+}
+
+// Render furniture
+function renderFurniture(){
+const div=document.getElementById('furnitureTypes'); div.innerHTML='';
+FURNITURES.forEach((f,i)=>{
+const card=document.createElement('div'); card.className='card';
+card.innerHTML=`<img src="${f.img}"><div>${f.name}</div><div>₹ ${f.price}</div>`;
+card.onclick=()=>{
+order.type=f; order.basePrice=f.price; nextStep(3);
+};
+div.appendChild(card);
+});
+}
+
+// Render designs
+function renderDesigns(){
+const grid=document.getElementById('designsGrid'); grid.innerHTML='';
+const total=DESIGNS[order.type.id]||5;
+for(let i=1;i<=total;i++){
+const div=document.createElement('div'); div.className='card'; div.style.width='100px'; div.style.margin='5px';
+div.innerHTML=`<img src="${order.type.img}&design=${i}"><div>Design ${i}</div>`;
+div.onclick=()=>{ order.design={id:i,img:order.type.img+'&design='+i}; nextStep(4); };
+grid.appendChild(div);
+}
+}
+
+// Render colors
+function renderColors(){
+const sel=document.getElementById('colorSelect'); sel.innerHTML='';
+COLORS.forEach(c=>sel.innerHTML+=`<option value="${c.name}" data-price="${c.price}">${c.name} (+₹${c.price})</option>`);
+}
+
+// Add/Delete color
+function addColor(){
+const name=document.getElementById('newColorName').value;
+const price=parseInt(document.getElementById('newColorPrice').value)||0;
+if(name){ COLORS.push({name,price}); renderColors(); }
+}
+function deleteColor(){ const sel=document.getElementById('colorSelect'); const idx=sel.selectedIndex; if(idx>=0){ COLORS.splice(idx,1); renderColors(); } }
+
+// Add Furniture
+function addFurniture(){
+const n=document.getElementById('newFurnitureName').value;
+const p=parseInt(document.getElementById('newFurniturePrice').value)||0;
+const img=document.getElementById('newFurnitureImg').value;
+if(n&&img) FURNITURES.push({id:n.toLowerCase(),name:n,price:p,img}); renderFurniture();
+}
+
+// Summary & Preview
+function renderSummary(){
+order.color=document.getElementById('colorSelect').value;
+order.colorPrice=parseInt(document.getElementById('colorSelect').selectedOptions[0].dataset.price);
+order.size={h:document.getElementById('height').value,w:document.getElementById('width').value,d:document.getElementById('depth').value};
+const cgst=Math.round((order.basePrice+order.colorPrice)*0.045);
+const sgst=cgst;
+const total=order.basePrice+order.colorPrice+cgst+sgst;
+document.getElementById('orderSummary').innerHTML=`
+<strong>Name:</strong> ${document.getElementById('custName').value}<br>
+<strong>Phone:</strong> ${document.getElementById('custPhone').value}<br>
+<strong>Furniture:</strong> ${order.type.name}<br>
+<strong>Design:</strong> Design ${order.design.id}<br>
+<img src="${order.design.img}" style="width:150px;height:100px;"><br>
+<strong>Color:</strong> ${order.color} (+₹${order.colorPrice})<br>
+<strong>Size (HxWxD cm):</strong> ${order.size.h}x${order.size.w}x${order.size.d}<br>
+<strong>CGST 4.5%:</strong> ₹${cgst}<br>
+<strong>SGST 4.5%:</strong> ₹${sgst}<br>
+<strong>Total Price:</strong> ₹${total}
+`;
+document.getElementById('previewImg').src=order.design.img;
+}
+
+// Copy & SMS placeholder
+function copyOrder(){navigator.clipboard.writeText(document.getElementById('orderSummary').innerText).then(()=>alert('Order copied!'));}
+function sendOrderSMS(){alert('SMS functionality placeholder');}
+
+// AI Design placeholder
+function generateAIDesign(){alert('AI Design generation placeholder');}
+
+// Admin order date
+function updateOrderDate(){const d=document.getElementById('adminOrderDate').value; if(d){document.getElementById('orderDate').value=d; alert('Order date updated');}}
+</script>
+
+</body>
+</html>
